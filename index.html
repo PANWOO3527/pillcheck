@@ -558,6 +558,23 @@ function compare(ids, user, nut, products) {
   return { products: meta, rows };
 }
 
+// 이름으로 대상이 정해진 제품(여성용·남성용·임신·수유용·어린이용)이 사용자와 맞지 않으면 추천하지 않음
+const T_FEMALE = /여성|여자|우먼|레이디|그녀|걸스|갱년기|메노|\bmeno|\bwom[ae]n|\bfemale|\blady|for\s*her|\bgirls?\b/i;
+const T_MALE = /남성|남자|포\s*맨|(?<![가-힣])맨(?:즈|스)?(?![가-힣])|\bm[ae]n'?s?\b|\bmale\b|옴므|전립선|쏘팔메토|for\s*him|보이즈|\bboys?\b/i;
+const T_PREG = /임산부|임부|산모|수유|프리나탈|pre-?natal|맘스|마미|태아/i;
+const T_KIDS = /어린이|키즈|키드|\bkid|하이업|키\s*업|키\s*크|\bgrow|\bkids?\b|유아|베이비|\bbaby|주니어|junior|아기|아이(?:들|용)|성장기|키\s*성장|청소년/i;
+const T_SENIOR = /갱년기|메노|\bmeno|실버|시니어|senior|50\s*\+|60\s*\+|오십/i;
+const T_FAMILY = /온\s*가족|가족|패밀리|family/i;
+function targetMismatch(p, user) {
+  const n = p.name || "", fam = T_FAMILY.test(n), sex = user.sex, age = user.age || 30;
+  const preg = (user.conditions || []).includes("pregnant");
+  if (sex === "M" && T_FEMALE.test(n) && !T_MALE.test(n)) return true;
+  if (sex === "F" && T_MALE.test(n) && !T_FEMALE.test(n)) return true;
+  if (!preg && !fam && T_PREG.test(n)) return true;
+  if (age >= 19 && !fam && T_KIDS.test(n)) return true;
+  if (age < 40 && T_SENIOR.test(n)) return true;
+  return false;
+}
 function recommend(user, intake, goals, nut, products, rules, top = 3, channel = null) {
   const base = analyze(user, intake, nut, products, rules);
   const gaps = base.needs.filter(n => n.status === "gap");
@@ -567,7 +584,7 @@ function recommend(user, intake, goals, nut, products, rules, top = 3, channel =
   const baseKeys = new Set([...base.rows.map(r => r.key), ...base.functional.map(r => r.key)]);
   const pre = [];
   for (const [pid, p] of Object.entries(products)) {
-    if (have.has(pid) || (p.flags && p.flags.length) || (channel && !(p.channel || []).includes(channel))) continue;
+    if (have.has(pid) || (p.flags && p.flags.length) || (channel && !(p.channel || []).includes(channel)) || targetMismatch(p, user)) continue;
     const pkeys = Object.keys(p.nutrients).concat(Object.keys(p.functional));
     if (pkeys.some(k => caution.has(k))) continue;
     let fill = 0; const filled = [];
