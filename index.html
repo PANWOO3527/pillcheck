@@ -952,7 +952,7 @@ function bucket(base) {
 }
 function slides(list) {
   return `<div class="slw"><button class="sla" type="button" data-sl="-1" aria-label="이전 요약">◀</button>
-    <div class="sl" id="sl" data-keep>${list.map(([k, v, c]) => `<div class="sli"><small>${esc(k)}</small><b class="${c || ""}">${esc(v)}</b></div>`).join("")}</div>
+    <div class="sl" id="sl" data-keep data-drag>${list.map(([k, v, c]) => `<div class="sli"><small>${esc(k)}</small><b class="${c || ""}">${esc(v)}</b></div>`).join("")}</div>
     <button class="sla" type="button" data-sl="1" aria-label="다음 요약">▶</button></div>
   <div class="cdots sld" id="sldots" aria-hidden="true">${"<i></i>".repeat(list.length)}</div>`;
 }
@@ -1106,7 +1106,7 @@ function recSheet() {
   const cards = list.map(recCard2).join("");
   const notIn = list.map(x => x.id).filter(id => !S.cart.includes(id));
   return `<div class="rs">${MINI}<h3>나에게 맞는 건기식</h3>${chk}
-    ${list.length ? `${safeLine()}<div class="stk" id="stk" data-keep>${cards}</div><div class="stkd" id="stkd" aria-hidden="true">${"<i></i>".repeat(list.length)}</div>`
+    ${list.length ? `${safeLine()}<div class="stk" id="stk" data-keep data-drag>${cards}</div><div class="stkd" id="stkd" aria-hidden="true">${"<i></i>".repeat(list.length)}</div>`
       : res.n_consult ? `<div class="hold"><b>상담이 필요한 성분이 있어서 추천을 잠시 멈췄어요</b><p>약사·의사와 먼저 확인한 뒤에 추가로 사는 게 안전해요.</p><button class="btn" type="button" data-sheet="consult" style="flex:none;width:100%">약사에게 보여줄 요약 보기</button></div>`
       : `<div class="empty">${S.goals.length ? "고르신 고민에 맞으면서 지금 드시는 것과 합쳐도 상한을 넘지 않는 제품을 찾지 못했어요" : "생활습관이나 건강 고민을 고르면 맞는 제품을 추천해 드려요"}</div>`}
     ${notIn.length > 1 ? `<button class="btn" type="button" data-cartall="${notIn.join(",")}" style="flex:none;width:100%;margin-top:14px">추천 ${notIn.length}개 모두 담기</button>` : ""}
@@ -1211,7 +1211,7 @@ function mcSync(c) {   // 약통 제품 넘기기: 넘기는 동안 해당 제�
   document.querySelectorAll("#mcd i").forEach((d, k) => d.classList.toggle("on", k === i));
   const px = document.querySelector(".plate .px"); if (px) px.style.opacity = i === S.pi ? "" : "0";
   clearTimeout(mcT);
-  mcT = setTimeout(() => { if (i !== S.pi && S.tab === "pills") { S.pi = i; S.sim = false; render(); } }, 160);
+  mcT = setTimeout(() => { if (drag && drag.el === c) return; if (i !== S.pi && S.tab === "pills") { S.pi = i; S.sim = false; render(); } }, 160);
 }
 function pills() {
   const n = S.intake.length; S.pi = Math.min(S.pi || 0, Math.max(0, n - 1));
@@ -1219,7 +1219,7 @@ function pills() {
   const nav = (d, l, ch) => `<button class="sla" type="button" data-pi="${d}" aria-label="${l}" ${n > 1 ? "" : "disabled style=\"visibility:hidden\""}>${ch}</button>`;
   return `<p class="ttl">MY MEDICINE</p><div class="vb">${plate(res, cur)}
     <p class="desc" style="text-align:center;margin:6px 0 0;font-size:15px">내 약통</p>
-    ${cur ? `<div class="mcar">${nav(-1, "이전 영양제", "◀")}<div class="mc" id="mc">${S.intake.map(x => { const q = P[x.id]; return `<div class="mci" data-keys="${esc(Object.keys(q.nutrients).concat(Object.keys(q.functional)).join(","))}"><div class="nm">${esc(short(q.name))}</div><small>${esc(q.category.join(" · ") || q.maker)}${res.redundant.includes(x.id) ? " · 빼도 권장량은 채워져요" : ""}</small></div>`; }).join("")}</div>${nav(1, "다음 영양제", "▶")}</div>
+    ${cur ? `<div class="mcar">${nav(-1, "이전 영양제", "◀")}<div class="mc" id="mc" data-drag>${S.intake.map(x => { const q = P[x.id]; return `<div class="mci" data-keys="${esc(Object.keys(q.nutrients).concat(Object.keys(q.functional)).join(","))}"><div class="nm">${esc(short(q.name))}</div><small>${esc(q.category.join(" · ") || q.maker)}${res.redundant.includes(x.id) ? " · 빼도 권장량은 채워져요" : ""}</small></div>`; }).join("")}</div>${nav(1, "다음 영양제", "▶")}</div>
       <div class="cdots sld" id="mcd" aria-hidden="true">${S.intake.map((_, i) => `<i class="${i === S.pi ? "on" : ""}"></i>`).join("")}</div>
       <div class="mrow">라벨 섭취량 <button type="button" data-dec="${S.pi}" aria-label="섭취량 줄이기">−</button><b style="color:var(--ink)">×${it.servings}</b><button type="button" data-inc="${S.pi}" aria-label="섭취량 늘리기">+</button>
         <span>${(() => { const q = pillsOf(cur); return q ? `= 하루 ${q.n * it.servings}${q.pill ? "알" : q.unit}` : ""; })()}</span></div>
@@ -1278,7 +1278,7 @@ function dictView() {
   return `<div class="ttl2"><b>성분으로 제품찾기</b><span>Search with Ingredient</span></div><div class="vb">
     <form class="useg" role="search" id="nform"><input type="search" id="nq" placeholder="검색어를 입력하세요." aria-label="성분 이름 검색" value="${esc(S.nq || "")}"><button type="submit" aria-label="검색"><svg viewBox="0 0 24 24">${ICO2.search}</svg></button></form>
     ${S.nqMiss ? `<p class="fine">'${esc(S.nqMiss)}' 성분을 찾지 못했어요</p>` : ""}
-    <div class="nchips" id="nchips" data-keep>${keys.map(x => `<button type="button" data-nut="${x}" aria-pressed="${x === k}">${esc(nname(x))}</button>`).join("")}</div><div class="sbar" aria-hidden="true"><i id="sbar"></i></div>
+    <div class="nchips" id="nchips" data-keep data-drag>${keys.map(x => `<button type="button" data-nut="${x}" aria-pressed="${x === k}">${esc(nname(x))}</button>`).join("")}</div><div class="sbar" aria-hidden="true"><i id="sbar"></i></div>
     <div class="ncards"><div class="ncard"><small>내 권장량</small><b>${ref != null ? fmt(ref) : "–"}<span>/ ${esc(info.unit)}</span></b></div>
       <div class="ncard"><small>하루 상한</small><b>${ul ? fmt(ul) : "없음"}${ul ? `<span>/ ${esc(info.unit)}</span>` : ""}</b></div></div>
     <svg class="gauge" viewBox="0 0 360 210" role="img" aria-label="${esc(info.name)}이 들어 있는 제품 ${has.length}개, 전체의 ${Math.round(share * 100)}%">
@@ -1509,14 +1509,22 @@ let drag = null, noClick = false, wheelT = 0;
 app.addEventListener("pointerdown", e => {
   const el = e.target.closest && e.target.closest("[data-drag]");
   if (!el || e.pointerType !== "mouse") return;
-  drag = {el, x: e.clientX, s: el.scrollLeft, moved: false}; el.style.scrollSnapType = "none";
+  drag = {el, x: e.clientX, s: el.scrollLeft, moved: false, snap: getComputedStyle(el).scrollSnapType !== "none"}; el.style.scrollSnapType = "none"; el.style.scrollBehavior = "auto";
 });
 window.addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 5) drag.moved = true; drag.el.scrollLeft = drag.s - dx; });
 window.addEventListener("pointerup", () => {
   if (!drag) return;
-  const {el, moved} = drag, st = +el.dataset.step; drag = null;
-  el.style.scrollSnapType = "";
-  el.scrollTo({left: Math.round(el.scrollLeft / st) * st, behavior: "smooth"});
+  const {el, moved, snap, s: s0} = drag, st = +el.dataset.step; drag = null;
+  let to = null;
+  if (st) to = Math.round(el.scrollLeft / st) * st;
+  else if (snap) {   // 카드 가운데 맞추기: 조금만 끌어도 끈 방향의 다음 카드로
+    const pts = [...el.children].filter(c => c.offsetWidth).map(c => Math.max(0, Math.min(el.scrollWidth - el.clientWidth, c.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft - (el.clientWidth - c.offsetWidth) / 2)));
+    const d = el.scrollLeft - s0, aim = el.scrollLeft + (Math.abs(d) > 30 ? Math.sign(d) * el.clientWidth * .3 : 0);
+    if (pts.length) to = pts.reduce((a, b) => Math.abs(b - aim) < Math.abs(a - aim) ? b : a);
+  }
+  el.style.scrollBehavior = "";
+  if (to == null) el.style.scrollSnapType = "";
+  else { el.scrollTo({left: to, behavior: "smooth"}); setTimeout(() => { el.style.scrollSnapType = ""; }, 450); }
   if (moved) { noClick = true; setTimeout(() => { noClick = false; }, 0); }
 });
 app.addEventListener("wheel", e => {
