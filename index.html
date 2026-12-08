@@ -622,7 +622,9 @@ function index() {
   SRCH = Object.fromEntries(ALL.map(p => [p.id, (p.name + p.maker + (p.main || "") + p.category.join("") +
     Object.keys(p.nutrients).concat(Object.keys(p.functional)).map(nname).join("")).replace(/\s/g, "").toLowerCase()]));
 }
+let ALIAS = {};
 function ingest(db) {
+  ALIAS = db.alias || {};
   for (const r of db.rows) {
     const [id, name, maker, cat, amt, report_no, date, imp, serving, flags] = r;
     if (P[id] || SEEDNO.has(report_no)) continue;
@@ -1317,7 +1319,9 @@ function render() {
         : `<div class="body"><p class="title">제품 DB를 불러오지 못했어요</p><p class="desc">담아 둔 제품은 그대로 있어요. 인터넷 연결을 확인하고 다시 시도해 주세요.</p><button class="btn" type="button" data-retry style="flex:none">다시 시도</button></div>`;
       return;
     }
-    S.intake = S.intake.filter(i => P[i.id]); S.cart = S.cart.filter(id => P[id]); S.cmp = S.cmp.map(id => P[id] ? id : null);
+    const A = ALIAS || {}, re_ = id => (id && !P[id] && P[A[id]]) ? A[id] : id;   // 중복 정리로 합쳐진 제품은 남긴 제품으로 옮기기
+    S.intake.forEach(i => { i.id = re_(i.id); }); S.cart = S.cart.map(re_); S.cmp = S.cmp.map(re_);
+    S.intake = S.intake.filter(i => P[i.id]); S.cart = [...new Set(S.cart.filter(id => P[id]))]; S.cmp = S.cmp.map(id => P[id] ? id : null);
   }
   const main = S.screen === "welcome" ? splash() : S.screen === "login" ? login() : S.screen === "app" ? appView()
     : S.screen === "s1" ? step1() : S.screen === "s2" ? step2() : S.screen === "s2b" ? step2b() : S.screen === "s2c" ? step2c() : step3();
